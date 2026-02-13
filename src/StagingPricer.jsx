@@ -204,6 +204,17 @@ function parseShopifyCSV(csvText) {
 }
 
 // ═══════════════════════════════════════════
+// DEFAULTS (for reset)
+// ═══════════════════════════════════════════
+const DEFAULT_SETTINGS = {
+  baseRatePercent: 8, wearCurve: 5, wearFloor: 0.6,
+  weightEnabled: true, sizeEnabled: true, conditionEnabled: true,
+  artHangingFee: 25, flatDecorFee: 15,
+};
+const DEFAULT_DURATION = { months: 2, customMonths: 7 };
+const DEFAULT_DELIVERY = { enabled: true, distance: 18, baseFee: 75, perMileRate: 2.5, trips: 2, overrideFee: null };
+
+// ═══════════════════════════════════════════
 // STYLES
 // ═══════════════════════════════════════════
 const T = {
@@ -223,12 +234,12 @@ const C = {
 
 const labelStyle = { display: "flex", flexDirection: "column", gap: 5 };
 const labelTextStyle = {
-  fontSize: 10, fontWeight: 600, color: C.textMuted, textTransform: "uppercase",
+  fontSize: 11.5, fontWeight: 600, color: C.textMuted, textTransform: "uppercase",
   letterSpacing: "0.1em", fontFamily: T.body,
 };
 const inputStyle = {
-  border: `1px solid ${C.border}`, borderRadius: 6, padding: "9px 12px",
-  fontSize: 13, fontFamily: T.body, background: C.bgCard,
+  border: `1px solid ${C.border}`, borderRadius: 6, padding: "10px 13px",
+  fontSize: 14.5, fontFamily: T.body, background: C.bgCard,
   color: C.text, outline: "none", width: "100%", boxSizing: "border-box",
   transition: "border-color 0.2s",
 };
@@ -238,22 +249,33 @@ const inputStyle = {
 // ═══════════════════════════════════════════
 function Tip({ text }) {
   const [show, setShow] = useState(false);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const ref = useRef(null);
+
+  const handleEnter = () => {
+    if (ref.current) {
+      const rect = ref.current.getBoundingClientRect();
+      setPos({ x: rect.left + rect.width / 2, y: rect.top });
+    }
+    setShow(true);
+  };
+
   return (
-    <span style={{ position: "relative", display: "inline-flex", marginLeft: 5, cursor: "help" }}
-      onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}>
+    <span ref={ref} style={{ position: "relative", display: "inline-flex", marginLeft: 5, cursor: "help" }}
+      onMouseEnter={handleEnter} onMouseLeave={() => setShow(false)}>
       <span style={{
-        width: 15, height: 15, borderRadius: "50%", background: C.border,
+        width: 16, height: 16, borderRadius: "50%", background: C.border,
         display: "inline-flex", alignItems: "center", justifyContent: "center",
-        fontSize: 9, fontWeight: 800, color: C.textMuted, fontFamily: T.body,
+        fontSize: 10, fontWeight: 800, color: C.textMuted, fontFamily: T.body,
         lineHeight: 1, flexShrink: 0,
       }}>?</span>
       {show && (
         <div style={{
-          position: "absolute", bottom: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)",
-          width: 260, padding: "10px 12px", borderRadius: 8,
-          background: C.bgDark, color: "#E8E4DD", fontSize: 11.5,
+          position: "fixed", top: pos.y - 10, left: pos.x, transform: "translate(-50%, -100%)",
+          width: 280, padding: "11px 14px", borderRadius: 8,
+          background: C.bgDark, color: "#E8E4DD", fontSize: 13,
           fontFamily: T.body, lineHeight: 1.55, fontWeight: 400,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.25)", zIndex: 1000,
+          boxShadow: "0 8px 32px rgba(0,0,0,0.3)", zIndex: 99999,
           pointerEvents: "none",
         }}>
           {text}
@@ -270,12 +292,39 @@ function Tip({ text }) {
 // ═══════════════════════════════════════════
 // REUSABLE COMPONENTS
 // ═══════════════════════════════════════════
-function CollapsibleSection({ icon, title, badge, defaultOpen, children, noPrint }) {
+function ResetButton({ onClick, label }) {
+  const [confirm, setConfirm] = useState(false);
+  return confirm ? (
+    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <span style={{ fontSize: 11.5, color: C.textMuted, fontFamily: T.body }}>Reset?</span>
+      <button onClick={() => { onClick(); setConfirm(false); }} style={{
+        background: C.red, color: "#fff", border: "none", borderRadius: 4,
+        padding: "3px 10px", fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: T.body,
+      }}>Yes</button>
+      <button onClick={() => setConfirm(false)} style={{
+        background: "none", border: `1px solid ${C.border}`, borderRadius: 4,
+        padding: "3px 8px", fontSize: 11, color: C.textMuted, cursor: "pointer", fontFamily: T.body,
+      }}>No</button>
+    </div>
+  ) : (
+    <button onClick={(e) => { e.stopPropagation(); setConfirm(true); }} style={{
+      background: "none", border: `1px solid ${C.border}`, borderRadius: 4,
+      padding: "3px 10px", fontSize: 10.5, color: C.textMuted, cursor: "pointer",
+      fontFamily: T.body, fontWeight: 500, transition: "all 0.15s", whiteSpace: "nowrap",
+    }}
+      onMouseOver={e => { e.currentTarget.style.borderColor = C.red; e.currentTarget.style.color = C.red; }}
+      onMouseOut={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.textMuted; }}>
+      {label || "Reset"}
+    </button>
+  );
+}
+
+function CollapsibleSection({ icon, title, badge, defaultOpen, children, noPrint, onReset }) {
   const [open, setOpen] = useState(defaultOpen || false);
   return (
     <div className={noPrint ? "no-print" : ""} style={{
       background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 10,
-      marginBottom: 14, overflow: "hidden",
+      marginBottom: 14,
       boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
     }}>
       <div onClick={() => setOpen(!open)} style={{
@@ -284,7 +333,7 @@ function CollapsibleSection({ icon, title, badge, defaultOpen, children, noPrint
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <span style={{ fontSize: 15, opacity: 0.8 }}>{icon}</span>
-          <span style={{ fontWeight: 600, fontSize: 13, fontFamily: T.body, color: C.text, letterSpacing: "-0.01em" }}>{title}</span>
+          <span style={{ fontWeight: 600, fontSize: 14.5, fontFamily: T.body, color: C.text, letterSpacing: "-0.01em" }}>{title}</span>
           {badge && (
             <span style={{
               background: C.accent + "15", color: C.accent, fontSize: 10.5, fontWeight: 700,
@@ -292,7 +341,10 @@ function CollapsibleSection({ icon, title, badge, defaultOpen, children, noPrint
             }}>{badge}</span>
           )}
         </div>
-        <span style={{ fontSize: 10, color: C.textLight, transition: "transform 0.25s ease", transform: open ? "rotate(180deg)" : "rotate(0)" }}>▼</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {open && onReset && <ResetButton onClick={onReset} />}
+          <span style={{ fontSize: 10, color: C.textLight, transition: "transform 0.25s ease", transform: open ? "rotate(180deg)" : "rotate(0)" }}>▼</span>
+        </div>
       </div>
       {open && <div style={{ padding: "2px 18px 18px" }}>{children}</div>}
     </div>
@@ -303,7 +355,7 @@ function Toggle({ label, value, onChange, tip }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 13 }}>
       <div style={{ display: "flex", alignItems: "center" }}>
-        <span style={{ fontSize: 12.5, fontWeight: 500, color: C.text, fontFamily: T.body }}>{label}</span>
+        <span style={{ fontSize: 14, fontWeight: 500, color: C.text, fontFamily: T.body }}>{label}</span>
         {tip && <Tip text={tip} />}
       </div>
       <div onClick={onChange} style={{
@@ -326,7 +378,7 @@ function SliderRow({ label, value, onChange, min, max, step, unit, tip }) {
     <div style={{ marginBottom: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5 }}>
         <div style={{ display: "flex", alignItems: "center" }}>
-          <span style={{ fontSize: 12.5, fontWeight: 500, color: C.text, fontFamily: T.body }}>{label}</span>
+          <span style={{ fontSize: 14, fontWeight: 500, color: C.text, fontFamily: T.body }}>{label}</span>
           {tip && <Tip text={tip} />}
         </div>
         <span style={{ fontFamily: T.mono, fontSize: 12, color: C.accent, fontWeight: 600 }}>
@@ -358,7 +410,7 @@ function ConditionDot({ condition }) {
 function PriceBadge({ price, overridden }) {
   return (
     <span style={{
-      fontFamily: T.mono, fontWeight: 600, fontSize: 14,
+      fontFamily: T.mono, fontWeight: 600, fontSize: 15.5,
       color: overridden ? C.red : C.text, letterSpacing: "-0.02em",
     }}>
       ${price.toFixed(2)}
@@ -394,10 +446,10 @@ function ItemCard({ item, index, settings, onUpdate, onRemove }) {
           }}>{cat.icon}</span>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-              <span style={{ fontWeight: 600, fontSize: 13, color: C.text, fontFamily: T.body }}>{item.name}</span>
+              <span style={{ fontWeight: 600, fontSize: 14.5, color: C.text, fontFamily: T.body }}>{item.name}</span>
               {settings.conditionEnabled && <ConditionDot condition={item.condition} />}
             </div>
-            <div style={{ fontSize: 10.5, color: C.textMuted, fontFamily: T.body, marginTop: 1 }}>
+            <div style={{ fontSize: 12, color: C.textMuted, fontFamily: T.body, marginTop: 1 }}>
               {cat.label} · Used {item.timesUsed}× · Value ${item.value}
             </div>
           </div>
@@ -480,9 +532,9 @@ function ItemCard({ item, index, settings, onUpdate, onRemove }) {
 // ═══════════════════════════════════════════
 // SETTINGS PANEL
 // ═══════════════════════════════════════════
-function SettingsPanel({ settings, onChange }) {
+function SettingsPanel({ settings, onChange, onReset }) {
   return (
-    <CollapsibleSection icon="⚙" title="Pricing Formula" noPrint>
+    <CollapsibleSection icon="⚙" title="Pricing Formula" noPrint onReset={onReset}>
       <SliderRow label="Base Rental Rate" value={settings.baseRatePercent} min={1} max={30} step={0.5} unit="%"
         tip={TOOLTIPS.baseRate} onChange={e => onChange({ baseRatePercent: Number(e.target.value) })} />
       <SliderRow label="Wear Curve" value={settings.wearCurve} min={0} max={20} step={0.5} unit="%"
@@ -508,14 +560,14 @@ function SettingsPanel({ settings, onChange }) {
 // ═══════════════════════════════════════════
 // DURATION PANEL
 // ═══════════════════════════════════════════
-function DurationPanel({ duration, onChange }) {
+function DurationPanel({ duration, onChange, onReset }) {
   const mult = calcDurationMultiplier(duration);
   const isCustom = duration.months === -1;
   const months = isCustom ? (duration.customMonths || 1) : (duration.months || 1);
   const savings = months > 1 ? Math.round((1 - mult / months) * 100) : 0;
 
   return (
-    <CollapsibleSection icon="📅" title="Duration" badge={`×${mult.toFixed(2)}`} defaultOpen noPrint>
+    <CollapsibleSection icon="📅" title="Duration" badge={`×${mult.toFixed(2)}`} defaultOpen noPrint onReset={onReset}>
       <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 14 }}>
         {DURATION_OPTIONS.map(opt => {
           const active = duration.months === opt.value;
@@ -554,12 +606,12 @@ function DurationPanel({ duration, onChange }) {
 // ═══════════════════════════════════════════
 // DELIVERY PANEL
 // ═══════════════════════════════════════════
-function DeliveryPanel({ delivery, onChange }) {
+function DeliveryPanel({ delivery, onChange, onReset }) {
   const autoFee = delivery.enabled ? Math.round((delivery.baseFee + delivery.distance * delivery.perMileRate) * delivery.trips * 100) / 100 : 0;
   const fee = delivery.overrideFee ?? autoFee;
 
   return (
-    <CollapsibleSection icon="🚚" title="Delivery & Pickup" badge={delivery.enabled ? `$${fee.toFixed(2)}` : "Off"} defaultOpen noPrint>
+    <CollapsibleSection icon="🚚" title="Delivery & Pickup" badge={delivery.enabled ? `$${fee.toFixed(2)}` : "Off"} defaultOpen noPrint onReset={onReset}>
       <Toggle label="Include Delivery" value={delivery.enabled} tip={TOOLTIPS.delivery}
         onChange={() => onChange({ enabled: !delivery.enabled })} />
       {delivery.enabled && (
@@ -607,13 +659,9 @@ function DeliveryPanel({ delivery, onChange }) {
 // ═══════════════════════════════════════════
 export default function StagingPricer() {
   const [items, setItems] = useState(SAMPLE_ITEMS);
-  const [settings, setSettings] = useState({
-    baseRatePercent: 8, wearCurve: 5, wearFloor: 0.6,
-    weightEnabled: true, sizeEnabled: true, conditionEnabled: true,
-    artHangingFee: 25, flatDecorFee: 15,
-  });
-  const [duration, setDuration] = useState({ months: 2, customMonths: 7 });
-  const [delivery, setDelivery] = useState({ enabled: true, distance: 18, baseFee: 75, perMileRate: 2.5, trips: 2, overrideFee: null });
+  const [settings, setSettings] = useState({ ...DEFAULT_SETTINGS });
+  const [duration, setDuration] = useState({ ...DEFAULT_DURATION });
+  const [delivery, setDelivery] = useState({ ...DEFAULT_DELIVERY });
   const [projectName, setProjectName] = useState("123 Maple Street — Living Room");
   const [showAdd, setShowAdd] = useState(false);
   const [newItem, setNewItem] = useState({ name: "", category: "seating", value: 0, weight: "medium", size: "medium", timesUsed: 0, condition: "new", damageNotes: "", baseRate: null, notes: "" });
@@ -705,6 +753,9 @@ export default function StagingPricer() {
           }} value={projectName} onChange={e => setProjectName(e.target.value)} />
         </div>
 
+        <SettingsPanel settings={settings} onChange={p => setSettings(prev => ({ ...prev, ...p }))}
+          onReset={() => setSettings({ ...DEFAULT_SETTINGS })} />
+
         {/* CSV Import */}
         <CollapsibleSection icon="🛍" title="Import from Shopify" badge={csvImport.result ? `${csvImport.result.items.length} found` : null} noPrint>
           <div style={{ fontSize: 11.5, color: C.textMuted, marginBottom: 12, lineHeight: 1.6 }}>
@@ -755,9 +806,8 @@ export default function StagingPricer() {
           )}
         </CollapsibleSection>
 
-        <DurationPanel duration={duration} onChange={p => setDuration(prev => ({ ...prev, ...p }))} />
-        <DeliveryPanel delivery={delivery} onChange={p => setDelivery(prev => ({ ...prev, ...p }))} />
-        <SettingsPanel settings={settings} onChange={p => setSettings(prev => ({ ...prev, ...p }))} />
+        <DurationPanel duration={duration} onChange={p => setDuration(prev => ({ ...prev, ...p }))}
+          onReset={() => setDuration({ ...DEFAULT_DURATION })} />
 
         {/* Damage alert */}
         {dmgCount > 0 && settings.conditionEnabled && (
@@ -773,7 +823,7 @@ export default function StagingPricer() {
         )}
 
         {/* Filters */}
-        <div className="no-print" style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 12 }}>
+        <div className="no-print" style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 12, alignItems: "center" }}>
           {[["all", `All (${items.length})`, null]].concat(
             Object.entries(CATEGORIES).map(([k, v]) => {
               const n = items.filter(i => i.category === k).length;
@@ -781,16 +831,22 @@ export default function StagingPricer() {
             }).filter(Boolean)
           ).map(([key, label, color]) => {
             const active = filterCat === key;
+            const activeColor = color || C.accent;
             return (
               <button key={key} onClick={() => setFilterCat(key)} style={{
                 padding: "5px 12px", borderRadius: 16,
-                border: active ? `1.5px solid ${color || C.bgDark}` : `1px solid ${C.border}`,
-                background: active ? (color || C.bgDark) + (color ? "12" : "") : C.bgCard,
-                color: active ? (color || C.bgDark) : C.textMuted,
-                fontSize: 11, fontWeight: 600, cursor: "pointer", fontFamily: T.body,
+                border: active ? `1.5px solid ${activeColor}` : `1px solid ${C.border}`,
+                background: active ? activeColor + "15" : C.bgCard,
+                color: active ? activeColor : C.textMuted,
+                fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: T.body,
               }}>{label}</button>
             );
           })}
+          {items.length > 0 && (
+            <div style={{ marginLeft: "auto" }}>
+              <ResetButton onClick={() => { setItems([]); setFilterCat("all"); }} label="Clear All Items" />
+            </div>
+          )}
         </div>
 
         {/* Items */}
@@ -833,6 +889,9 @@ export default function StagingPricer() {
             </div>
           </div>
         )}
+
+        <DeliveryPanel delivery={delivery} onChange={p => setDelivery(prev => ({ ...prev, ...p }))}
+          onReset={() => setDelivery({ ...DEFAULT_DELIVERY })} />
 
         {/* ═══ SUMMARY ═══ */}
         <div style={{
